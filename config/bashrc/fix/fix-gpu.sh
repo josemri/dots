@@ -20,16 +20,17 @@ NVHIB=/etc/modprobe.d/nvidia-hibernate.conf
 PERSIST=/etc/systemd/system/nvidia-persistenced.service.d/10-fix-gpu.conf
 UDRULE=/etc/udev/rules.d/99-gpu-mx250.rules
 PERSUD=/etc/udev/rules.d/91-nvidia-persistenced.rules
+SLEEP_HOOK=/etc/systemd/system-sleep/50-nvidia-hibernate
 
 rollback() {
     echo "== Rollback fix GPU =="
     [ -f "$GRUB.bak-gpu-fix" ] && { cp -a "$GRUB.bak-gpu-fix" "$GRUB"; rm -f "$GRUB.bak-gpu-fix"; update-grub 2>/dev/null || true; echo "   GRUB restaurado"; }
-    rm -f "$MOD" "$NVHIB" "$UDRULE" "$PERSUD" "$PERSIST"
+    rm -f "$MOD" "$NVHIB" "$UDRULE" "$PERSUD" "$PERSIST" "$SLEEP_HOOK"
     rmdir /etc/systemd/system/nvidia-persistenced.service.d 2>/dev/null || true
     systemctl daemon-reload 2>/dev/null || true
     update-initramfs -u 2>/dev/null || true
     udevadm control --reload-rules 2>/dev/null || true
-    echo "   modprobe/persistenced/udev recuperados"
+    echo "   modprobe/persistenced/udev/sleep-hook recuperados"
     echo "   REINICIA para aplicar."
     exit 0
 }
@@ -61,17 +62,33 @@ options nvidia-current-drm modeset=1
 EOF
 echo "   modprobe: nouveau fuera, KMS nvidia activo"
 
-# 2b) hibernacion: conservar la VRAM al suspender/hibernar. /tmp es tmpfs,
-#     asi que el volcado de la VRAM va a /var/tmp (persistente).
+# 2b) hibernacion: conservar la VRAM al suspender/hibernar.
+#     Desactivado a proposito: en este equipo nvidia-sleep.sh/NVIDIA PM
+#     provocaba cuelgues al suspender. Mantener esto alineado con
+#     $SLEEP_HOOK y con step_power_button() de install.sh.
 cat > "$NVHIB" << 'EOF'
 # suspend-then-hibernate con NVIDIA: conservar la VRAM en disco al hibernar.
 # Debian carga el modulo como nvidia-current (nombre interno: nvidia).
-# /tmp es tmpfs, asi que el volcado va a /var/tmp (persistente).
-# Desactivado para aislar el cuelgue al suspender. Reactivar cuando se resuelva.
+# /tmp es tmpfs, asi que el volcado iria a /var/tmp (persistente).
+# Desactivado para aislar el cuelgue al suspender en UX481FL.
 # options nvidia-current NVreg_PreserveVideoMemoryAllocations=1
 # options nvidia-current NVreg_TemporaryFilePath=/var/tmp
 EOF
-echo "   modprobe: preservar VRAM al hibernar (nvidia-hibernate.conf)"
+echo "   modprobe: preservar VRAM al hibernar desactivado (nvidia-hibernate.conf)"
+
+# 2c) hook de sleep: no-op mientras se aisla el cuelgue al suspender.
+#     (install.sh instala el mismo hook; ambos deben quedar alineados)
+rm -f -- /usr/lib/systemd/system-sleep/50-nvidia-hibernate
+cat > "$SLEEP_HOOK" << 'EOF'
+#!/bin/sh
+# NVIDIA sleep hook desactivado (aislando cuelgue al suspender en UX481FL).
+# Para reactivar: llamar a /usr/bin/nvidia-sleep.sh suspend|hibernate|resume
+# segun ${1:-} y ${SYSTEMD_SLEEP_ACTION:-}, y reactivar las opciones de
+# PreserveVideoMemoryAllocations en /etc/modprobe.d/nvidia-hibernate.conf.
+exit 0
+EOF
+chmod 755 "$SLEEP_HOOK"
+echo "   sleep hook: NVIDIA desactivado (no-op)"
 
 # 3) ELIMINAR nvidia de modules-load.d (carga bajo demanda, no al boot)
 rm -f /etc/modules-load.d/nvidia.conf 2>/dev/null || true

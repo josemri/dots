@@ -13,6 +13,7 @@ AML="/boot/fix-acpi-ssdt.aml"
 CPIO="/boot/fix-acpi-override.cpio"
 INITRD="/boot/initrd.img-$KV"
 [ -f "$INITRD" ] || { echo "ERROR: initrd no encontrado: $INITRD"; exit 1; }
+command -v lsinitramfs >/dev/null 2>&1 || { echo "ERROR: falta lsinitramfs (initramfs-tools)"; exit 1; }
 
 echo "== Fix ACPI UX481FL - kernel $KV =="
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
@@ -30,13 +31,20 @@ iasl -p "$TMP/fix" "$TMP/fix.dsl" >/dev/null 2>&1 ||
 install -m 644 "$TMP/fix.aml" "$AML"
 echo "   Override: $AML"
 
-[ -f "$INITRD.bak-acpi-fix" ] || { cp "$INITRD" "$INITRD.bak-acpi-fix"; echo "   Respaldo: $INITRD.bak-acpi-fix"; }
 mkdir -p "$TMP/kernel/firmware/acpi"
 cp "$AML" "$TMP/kernel/firmware/acpi/"
 ( cd "$TMP" && find kernel | cpio -o -H newc 2>/dev/null ) > "$CPIO"
-cat "$CPIO" "$INITRD.bak-acpi-fix" > "$INITRD.new" && mv "$INITRD.new" "$INITRD"
-chmod 644 "$INITRD"
-echo "   Initrd actualizado"
+
+if lsinitramfs "$INITRD" 2>/dev/null | grep -q 'kernel/firmware/acpi/fix-acpi-ssdt.aml'; then
+    echo "   Initrd: override ACPI ya presente (sin cambios)"
+else
+    # Backup del initrd actual (antes de inyectar). No se reutiliza como base
+    # en re-ejecuciones: eso pisaria un initrd regenerado mas nuevo.
+    [ -f "$INITRD.bak-acpi-fix" ] || { cp "$INITRD" "$INITRD.bak-acpi-fix"; echo "   Respaldo: $INITRD.bak-acpi-fix"; }
+    cat "$CPIO" "$INITRD" > "$INITRD.new" && mv "$INITRD.new" "$INITRD"
+    chmod 644 "$INITRD"
+    echo "   Initrd actualizado"
+fi
 
 if ! grep -q "acpi_osi=Linux" /etc/default/grub 2>/dev/null; then
     cp /etc/default/grub /etc/default/grub.bak-acpi-fix

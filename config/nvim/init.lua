@@ -17,11 +17,33 @@ vim.pack.add ({
 		{ src = "https://github.com/3rd/image.nvim" }, -- image rendering
 })
 
-dofile(vim.fn.stdpath("config") .. "/alpha.lua")
-require("catppuccin").setup({ transparent_background = true })
-vim.cmd("colorscheme catppuccin")
-require("image").setup()
-require("notebook").setup()
+local function safe_dofile(path)
+	local ok, err = pcall(dofile, path)
+	if not ok then vim.notify(("nvim: no se pudo cargar %s: %s"):format(path, err), vim.log.levels.WARN) end
+end
+
+local function safe_setup(mod, opts)
+	local ok, lib = pcall(require, mod)
+	if not ok then
+		vim.notify(("nvim: plugin no disponible: %s"):format(mod), vim.log.levels.WARN)
+		return
+	end
+	local setup_ok, err = pcall(lib.setup, opts or {})
+	if not setup_ok then
+		vim.notify(("nvim: fallo setup de %s: %s"):format(mod, err), vim.log.levels.WARN)
+	end
+end
+
+safe_dofile(vim.fn.stdpath("config") .. "/alpha.lua")
+local catppuccin_ok, catppuccin = pcall(require, "catppuccin")
+if catppuccin_ok then
+	catppuccin.setup({ transparent_background = true })
+	pcall(vim.cmd, "colorscheme catppuccin")
+else
+	vim.notify("nvim: plugin no disponible: catppuccin", vim.log.levels.WARN)
+end
+safe_setup("image")
+safe_setup("notebook")
 
 local keymaps = {
 		{{'n','v','x'}, '<leader>y', '"+y'}, -- copiar al portapapeles del sistema

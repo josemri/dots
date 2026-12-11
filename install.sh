@@ -251,8 +251,6 @@ apt_install() {
 # trash-cli: alias rm   ffmpeg: grabar pantalla y camara
 # ncdu: uso de disco   fuse: montajes
 # ncal: calendar jq: json   bc: calculos   tlp: bateria
-
-# CHECK rm fuse
 PACKAGES=(
     xorg i3 i3blocks i3lock git kitty picom xournalpp rofi keepass2
     libreoffice librewolf zathura nitrogen brightnessctl
@@ -669,45 +667,23 @@ EOF
 # options nvidia-current NVreg_TemporaryFilePath=/var/tmp
 EOF
 
-    # El hook del paquete solo atiende "post" (resume). Anadimos el "pre" para
-    # que suspend-then-hibernate tambien avise al driver antes de hibernar.
-    # En /etc (no en /usr, que es de los paquetes) y sin dejar la copia vieja:
-    # si quedaran las dos, el hook se ejecutaria dos veces.
+    # Hook de system-sleep para NVIDIA.
+    # Desactivado a proposito: en este equipo nvidia-sleep.sh provocaba cuelgues
+    # al suspender (se colgaba tras el sync, antes de congelar procesos). Se deja
+    # un hook no-op para no reintroducir la ruta de sleep de NVIDIA mientras se
+    # investiga. Si se reactiva, restaurar las llamadas a nvidia-sleep.sh y
+    # alinear tambien config/bashrc/fix/fix-gpu.sh + nvidia-hibernate.conf.
     if [[ -e /usr/lib/systemd/system-sleep/50-nvidia-hibernate ]]; then
         sudo rm -f -- /usr/lib/systemd/system-sleep/50-nvidia-hibernate
         mark
-        ok "eliminado /usr/lib/systemd/system-sleep/50-nvidia-hibernate (movido a /etc)"
+        ok "eliminado /usr/lib/systemd/system-sleep/50-nvidia-hibernate"
     fi
     ensure_file /etc/systemd/system-sleep/50-nvidia-hibernate 755 <<'EOF'
 #!/bin/sh
-# NVIDIA + suspend-then-hibernate.
-# /usr/lib/systemd/system-sleep/nvidia solo hace "post" (resume). Sin este
-# "pre", la fase de hibernacion no se anuncia al driver y al reanudar desde
-# disco la GPU queda en un estado inconsistente.
-[ -x /usr/bin/nvidia-sleep.sh ] || exit 0
-
-case "${1:-}" in
-    pre)
-        case "${SYSTEMD_SLEEP_ACTION:-}" in
-            suspend|hybrid-sleep)
-                /usr/bin/nvidia-sleep.sh suspend || true
-                ;;
-            hibernate)
-                # deja que el driver termine de reanudar antes de hibernar
-                /bin/sleep 1
-                /usr/bin/nvidia-sleep.sh hibernate || true
-                ;;
-            suspend-after-failed-hibernate)
-                /usr/bin/nvidia-sleep.sh suspend || true
-                ;;
-        esac
-        ;;
-    post)
-        # el hook del paquete ya hace "resume"; solo actuamos si no esta
-        [ -x /usr/lib/systemd/system-sleep/nvidia ] ||
-            /usr/bin/nvidia-sleep.sh resume || true
-        ;;
-esac
+# NVIDIA sleep hook desactivado (aislando cuelgue al suspender en UX481FL).
+# Para reactivar: llamar a /usr/bin/nvidia-sleep.sh suspend|hibernate|resume
+# segun ${1:-} y ${SYSTEMD_SLEEP_ACTION:-}, y reactivar las opciones de
+# PreserveVideoMemoryAllocations en /etc/modprobe.d/nvidia-hibernate.conf.
 exit 0
 EOF
 
@@ -725,9 +701,17 @@ EOF
     # Recargar configuracion sin reiniciar logind
     if changed_since "$before"; then
         sudo systemctl daemon-reload 2>/dev/null || true
-        warn "logind/sleep/nvidia actualizados. Reinicia para aplicar resume= y los parametros de NVIDIA."
+        if [[ -n $swap_dev ]]; then
+            warn "logind/sleep/nvidia actualizados. Reinicia para aplicar resume= y los parametros de NVIDIA."
+        else
+            warn "logind/sleep/nvidia actualizados (sin swap detectado: no hay resume= ni hibernacion)."
+        fi
     else
-        skip "logind/sleep/nvidia: ya configurado ($lid_action, resume=${swap_dev:-no detectado})"
+        if [[ -n $swap_dev ]]; then
+            skip "logind/sleep/nvidia: ya configurado ($lid_action, resume=$swap_dev)"
+        else
+            skip "logind/sleep/nvidia: ya configurado ($lid_action, sin swap/hibernate)"
+        fi
     fi
 }
 
@@ -886,7 +870,12 @@ main() {
     if [[ -t 0 && -t 1 ]]; then
         sudo -v || die "hace falta acceso a sudo"
     else
-        sudo -n true 2>/dev/null || warn "sin acceso a sudo sin contraseña; los pasos que requieran privilegios pueden fallar o saltarse"
+        if ! sudo -n true 2>/dev/null; then
+            warn "sin acceso a sudo sin contraseña en modo no interactivo; se omiten pasos que requieren privilegios"
+            WITH_UPGRADE=0
+            WITH_HARDWARE=0
+            ONLY=(dotfiles)
+        fi
     fi
 
     banner

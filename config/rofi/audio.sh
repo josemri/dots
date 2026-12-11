@@ -18,9 +18,15 @@ CHOICE=$(printf "%s\n" "${SINKS[@]}" | rofi -dmenu -i -p "Audio")
 [ -z "$CHOICE" ] && exit 0
 CHOICE_CLEAN="$CHOICE"
 
-SINK_ID=$(for i in "${!SINKS[@]}"; do
-    [[ "${SINKS[$i]}" == "$CHOICE_CLEAN" ]] && echo "${IDS[$i]}" && break
-  done)
+SINK_ID=""
+for i in "${!SINKS[@]}"; do
+    if [[ "${SINKS[$i]}" == "$CHOICE_CLEAN" ]]; then
+        SINK_ID="${IDS[$i]}"
+        break
+    fi
+done
+
+[[ -n "$SINK_ID" ]] || exit 1
 
 wpctl set-default "$SINK_ID"
 wpctl status | sed -n '/├─ Streams:/,/Video/p' | grep '>' | awk '{print $1}' | while read -r STREAM; do

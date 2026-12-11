@@ -10,6 +10,8 @@ usage() {
 	printf 'en rofi: "+ <nombre> <url>" añade un enlace, "- <nombre>" lo elimina\n' >&2
 }
 
+err() { printf '%s\n' "$1" >&2; }
+
 # web.links: una entrada por linea, separada por tabuladores:
 #   nombre <TAB> url <TAB> icono (fichero en icons/, puede estar vacio)
 load_links() {
@@ -29,10 +31,16 @@ add_link() {
 	local url="$2"
 	local domain iconfile icon=""
 
-	if [[ -z "$name" || -z "$url" || "$name" == \#* || "$name" == *$'\t'* || "$name" == *$'\n'* || "$url" == *$'\t'* || "$url" == *$'\n'* || "$url" == *'|'* ]]; then
+	if [[ -z "$name" || -z "$url" ]]; then
+		err "uso: --add <nombre> <url>"
+		return 1
+	fi
+	if [[ "$name" == \#* || "$name" == *$'\t'* || "$name" == *$'\n'* || "$url" == *$'\t'* || "$url" == *$'\n'* || "$url" == *'|'* ]]; then
+		err "nombre/url inválidos (caracteres no permitidos)"
 		return 1
 	fi
 	if [[ -n "${LINKS[$name]+x}" ]]; then
+		err "ya existe: $name"
 		return 1
 	fi
 
@@ -40,6 +48,7 @@ add_link() {
 	domain=$(printf '%s' "$url" | sed -E 's|https?://([^/?#]+).*|\1|')
 	iconfile=$(printf '%s' "$domain" | tr -cd '[:alnum:].-')
 
+	mkdir -p -- "$ROFI_DIR/icons" 2>/dev/null || true
 	if [[ -d "$ROFI_DIR/icons" && -x /usr/bin/curl ]]; then
 		if curl -fsSL --max-time 10 "https://icons.duckduckgo.com/ip3/$domain.ico" -o "$ROFI_DIR/icons/$iconfile.ico"; then
 			icon="$iconfile.ico"
@@ -53,32 +62,49 @@ add_link() {
 		fi
 	fi
 
-	printf '%s\t%s\t%s\n' "$name" "$url" "$icon" >> "$LINKS_FILE" || {
+	if ! printf '%s\t%s\t%s\n' "$name" "$url" "$icon" >> "$LINKS_FILE"; then
+		err "no se pudo escribir en $LINKS_FILE"
 		return 1
-	}
-
+	fi
+	printf 'añadido: %s\n' "$name"
 }
 
 remove_link() {
 	local name="$1"
 	local icon=""
 
-	if [[ -z "$name" || -z "${LINKS[$name]+x}" ]]; then
+	if [[ -z "$name" ]]; then
+		err "uso: --remove <nombre>"
+		return 1
+	fi
+	if [[ -z "${LINKS[$name]+x}" ]]; then
+		err "no existe: $name"
 		return 1
 	fi
 
 	icon=$(awk -F'\t' -v n="$name" '$1 == n { print $3; exit }' "$LINKS_FILE")
-	awk -F'\t' -v n="$name" '$1 != n' "$LINKS_FILE" > "$LINKS_FILE.tmp" && cat "$LINKS_FILE.tmp" > "$LINKS_FILE"
+	if ! awk -F'\t' -v n="$name" '$1 != n' "$LINKS_FILE" > "$LINKS_FILE.tmp"; then
+		rm -f -- "$LINKS_FILE.tmp"
+		err "no se pudo actualizar $LINKS_FILE"
+		return 1
+	fi
+	if ! cat "$LINKS_FILE.tmp" > "$LINKS_FILE"; then
+		rm -f -- "$LINKS_FILE.tmp"
+		err "no se pudo escribir $LINKS_FILE"
+		return 1
+	fi
 	rm -f -- "$LINKS_FILE.tmp"
 
 	if [[ -n "$icon" ]] && ! awk -F'\t' -v i="$icon" '$3 == i { found = 1 } END { exit !found }' "$LINKS_FILE"; then
 		rm -f -- "$ROFI_DIR/icons/$icon"
 	fi
+	printf 'eliminado: %s\n' "$name"
 }
 
 notify() {
-	command -v notify-send >/dev/null && notify-send "web" "$1"
-	printf '%s\n' "$1"
+	local msg="$1"
+	command -v notify-send >/dev/null && notify-send "web" "$msg"
+	printf '%s\n' "$msg"
 }
 
 is_url() {
