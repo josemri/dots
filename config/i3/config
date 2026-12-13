@@ -49,11 +49,8 @@ include $HOME/.config/i3/bind.conf
 
 # STARTUP ACTIONS
 exec --no-startup-id "wpctl set-mute @DEFAULT_SINK@ true" # mute audio on startup
-exec --no-startup-id xrandr --output DP-1 --below eDP-1 # set secondary monitor position
+exec --no-startup-id sh -c 'xrandr --output DP-1 --below eDP-1; xinput disable "ELAN9009:00 04F3:2C58 touch"; xinput map-to-output "ELAN9009:00 04F3:2C58 Stylus stylus" DP-1; xinput map-to-output "ELAN9009:00 04F3:2C58 Stylus eraser" DP-1' # ScreenPad abajo, sin tactil, lapiz/borrador mapeados a DP-1
 exec --no-startup-id setxkbmap -option caps:escape # remap caps to escape (nvim)
-exec --no-startup-id sh -c 'ids=$(xinput list | awk -F"id=" "/[Tt]ouch/ {gsub(/[^0-9].*/,\"\",\\$2); if (\\$2 != \"\") print \\$2}"); for id in $ids; do xinput disable "$id"; done' # disable touch screen(s)
-exec --no-startup-id sh -c 'id=$(xinput list | awk -F"id=" "/Stylus stylus/ {gsub(/[^0-9].*/,\"\",\\$2); print \\$2; exit}"); [ -n "$id" ] && xinput map-to-output "$id" DP-1'
-exec --no-startup-id sh -c 'id=$(xinput list | awk -F"id=" "/Stylus eraser/ {gsub(/[^0-9].*/,\"\",\\$2); print \\$2; exit}"); [ -n "$id" ] && xinput map-to-output "$id" DP-1'
 exec --no-startup-id rmdir ~/Downloads 2>/dev/null
 
 for_window [class="floatterm"] floating enable
