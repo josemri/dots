@@ -332,7 +332,6 @@ HIDE_MENU_ENTRIES=(
     gcr-prompter.desktop
     gcr-viewer.desktop
     org.gnome.Zenity.desktop
-    org.pwmt.zathura.desktop
     org.pwmt.zathura-pdf-poppler.desktop
     picom.desktop
     python3.13.desktop
