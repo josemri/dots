@@ -326,7 +326,6 @@ step_install_packages() {
 # ficheros normales, los symlinks se dejan como estan.
 HIDE_MENU_ENTRIES=(
     kitty.desktop
-    display-im7.q16.desktop
     debian-uxterm.desktop
     debian-xterm.desktop
     gcr-prompter.desktop

@@ -40,9 +40,13 @@ export HISTIGNORE='ls:la:cd:pwd:exit:clear'
 shopt -s histappend
 
 eval "$(zoxide init bash)" # zoxide
+
 case ":$PATH:" in #opencode guard
 	*":$HOME/.opencode/bin:"*) ;;
 	*) export PATH="$HOME/.opencode/bin:$PATH" ;;
 esac
 
-[[ -f $HOME/.local/bin/env ]] && . "$HOME/.local/bin/env"
+case ":${PATH}:" in
+    *:"$HOME/.local/bin":*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
