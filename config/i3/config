@@ -36,8 +36,8 @@ bindsym $mod+Shift+8 move container to workspace 08
 bindsym $mod+Shift+9 move container to workspace 09
 bindsym $mod+Shift+0 move container to workspace 10
 
-exec_always --no-startup-id nitrogen --restore
-exec --no-startup-id picom --config ~/.config/picom/picom.conf
+exec --no-startup-id xwallpaper --daemon --zoom $HOME/.config/wp/2.jpg
+exec --no-startup-id picom --config $HOME/.config/picom/picom.conf
 
 gaps inner 5
 

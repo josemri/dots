@@ -240,7 +240,7 @@ apt_install() {
 # i3lock: bloqueo de pantalla   xournalpp: notas a mano
 # keepass2: gestor de contrasenas   libreoffice: the better office
 # librewolf: navegador (repo oficial, ver ensure_librewolf_repo)   zathura: the better pdf viewer
-# nitrogen: fondo de pantalla
+# xwallpaper: fondo de pantalla
 # brightnessctl: brillo   xclip: portapapeles   network-manager: red
 # unzip/zip/curl/wget: utilidades basicas
 # dkms + build-essential: headers/kernel para compilar modulos
@@ -253,7 +253,7 @@ apt_install() {
 # ncal: calendar jq: json   bc: calculos   tlp: bateria
 PACKAGES=(
     xorg i3 i3blocks i3lock git kitty picom xournalpp rofi keepass2
-    libreoffice librewolf zathura nitrogen brightnessctl
+    libreoffice librewolf zathura xwallpaper brightnessctl
     xclip network-manager unzip zip curl wget dkms build-essential pipewire
     wireplumber pipewire-pulse bluez ripgrep fd-find fzf zoxide trash-cli ffmpeg ncdu
     fuse ncal libspa-0.2-bluetooth jq bc tlp
@@ -340,7 +340,6 @@ HIDE_MENU_ENTRIES=(
     xdg-desktop-portal-gtk.desktop
     xfreerdp3.desktop
     xfreerdp3-file.desktop
-    nitrogen.desktop
 )
 
 # oculta un .desktop con Hidden=true, que es justo lo que hace la opcion "no
@@ -548,7 +547,6 @@ step_dotfiles() {
 
     ensure_link "$REPO_DIR/.bashrc" "$HOME/.bashrc"
 
-    # nitrogen se deja fuera a proposito: sus .cfg son estado, no config
     local item
     for item in bashrc i3 i3blocks kitty mimeapps.list nvim picom rofi user-dirs.dirs user-dirs.locale wp xournalpp zathura; do
         ensure_link "$REPO_DIR/config/$item" "$HOME/.config/$item"

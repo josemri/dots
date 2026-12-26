@@ -8,7 +8,7 @@ options="󰆑 Duplicate main to HDMI
 󰞙 Extend main to HDMI
 󰞗 Extend main to HDMI
 󰞘 Extend main to HDMI
-󰛧  Off laptop, 󰡁 On HDMI"
+󰛧  Only HDMI"
 
 selection=$(echo -e "$options" | rofi -dmenu -theme ~/.config/rofi/config.rasi -p ">")
 
@@ -29,11 +29,9 @@ case "$selection" in
 	"󰞘 Extend main to HDMI")
 		xrandr --output "$INTERNAL_DISPLAY" --auto --output "$EXTERNAL_DISPLAY" --auto --right-of "$INTERNAL_DISPLAY"
 		;;
-	"󰛧  Off laptop, 󰡁 On HDMI")
+	"󰛧  Only HDMI")
 		# Apaga paneles internos (eDP + ScreenPad/DP-1) y deja solo HDMI.
 		xrandr --output "$INTERNAL_DISPLAY" --off --output "$SECONDARY_DISPLAY" --off --output "$EXTERNAL_DISPLAY" --auto
 		;;
 	*) exit 1 ;;
 esac
-
-nitrogen --restore >/dev/null 2>&1 || true

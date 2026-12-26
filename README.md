@@ -38,7 +38,7 @@ cd ~/dots
 - i3 + i3blocks (weird keymapping because of the dual screen and extra buttons)
 - picom
 - kitty
-- nitrogen (wallpapers in config/wp)
+- xwallpaper (wallpapers in config/wp)
 - zathura
 - librewolf (userChrome.css)
 - mimeapps.list

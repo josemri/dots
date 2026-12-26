@@ -26,5 +26,3 @@ else
     sleep 0.1
     xrandr --output DP-1 --auto --below eDP-1
 fi
-
-nitrogen --restore >/dev/null 2>&1 || true
